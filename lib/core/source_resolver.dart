@@ -22,6 +22,19 @@ class SourceResolver {
     required String episodeUrl,
     Duration timeout = const Duration(seconds: 20),
   }) {
+    // Rules may provide a final media URL instead of a player HTML page.
+    // Loading it in WebKit waits for a sniff event that may never arrive.
+    final uri = Uri.tryParse(episodeUrl);
+    if (uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        RegExp(r'\.(mp4|m3u8|m4v|webm)$', caseSensitive: false)
+            .hasMatch(uri.path)) {
+      return Future.value(VideoSource(
+        url: episodeUrl,
+        offset: 0,
+        type: VideoSourceType.online,
+      ));
+    }
     return _lock.synchronized(() async {
       _provider ??= WebViewVideoSourceService();
       try {

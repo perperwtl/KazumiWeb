@@ -150,7 +150,8 @@ class VideoProxyHandler {
         upstreamRequest.followRedirects = true;
         upstreamRequest.maxRedirects = 5;
 
-        upstreamResponse = await upstreamRequest.close().timeout(_headerTimeout);
+        upstreamResponse =
+            await upstreamRequest.close().timeout(_headerTimeout);
         break;
       } catch (e) {
         final transient = e is HandshakeException ||
@@ -186,7 +187,19 @@ class VideoProxyHandler {
     required Uri targetUri,
     required String token,
   }) async {
-    final bodyBytes = await _readAll(upstreamResponse);
+    var bodyBytes = await _readAll(upstreamResponse);
+    // The client keeps automatic decompression off for binary Range passthrough.
+    // Playlists must be decompressed before parsing or their segment URLs break.
+    final encoding = upstreamResponse.headers
+            .value(HttpHeaders.contentEncodingHeader)
+            ?.trim()
+            .toLowerCase() ??
+        '';
+    if (encoding == 'gzip' || encoding == 'x-gzip') {
+      bodyBytes = Uint8List.fromList(gzip.decode(bodyBytes));
+    } else if (encoding == 'deflate') {
+      bodyBytes = Uint8List.fromList(zlib.decode(bodyBytes));
+    }
     final bodyText = utf8.decode(bodyBytes, allowMalformed: true);
 
     // Media playlist 走"解析 + 广告过滤 + 重写"路径，浏览器拿到的是 clean m3u8。
@@ -304,7 +317,8 @@ class VideoProxyHandler {
     }
   }
 
-  Response _streamingResponse(HttpClientResponse upstreamResponse, Uri targetUri) {
+  Response _streamingResponse(
+      HttpClientResponse upstreamResponse, Uri targetUri) {
     final headers = <String, String>{};
     upstreamResponse.headers.forEach((name, values) {
       // 跳过 hop-by-hop 头与可能干扰 shelf 的头

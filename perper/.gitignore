@@ -1,0 +1,3 @@
+# upstream ignores *.py; the gateway lives here
+!*.py
+__pycache__/

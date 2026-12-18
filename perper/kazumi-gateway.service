@@ -1,0 +1,22 @@
+# /etc/systemd/system/kazumi-gateway.service (installed by perper/update.sh)
+[Unit]
+Description=Kazumi persistent login and provider compatibility
+After=network-online.target docker.service
+[Service]
+User=ubuntu
+LoadCredential=web-auth.json:/opt/kazumi/secrets/web-auth.json
+Environment=KAZUMI_AUTH_CONFIG=/run/credentials/kazumi-gateway.service/web-auth.json
+LoadCredential=dandanplay.json:/opt/kazumi/secrets/dandanplay.json
+Environment=KAZUMI_DANDAN_CONFIG=/run/credentials/kazumi-gateway.service/dandanplay.json
+StateDirectory=kazumi-gateway
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /opt/kazumi/gateway.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=256M
+[Install]
+WantedBy=multi-user.target

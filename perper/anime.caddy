@@ -1,0 +1,85 @@
+# Body of the anime.perperwtl.com site. /etc/caddy/Caddyfile: anime.perperwtl.com { import /opt/kazumi/repo/perper/anime.caddy }
+	@compress not path /proxy/*
+	encode @compress zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	@versioned {
+		path /assets/*
+		query v=*
+	}
+	header @versioned {
+		Cache-Control "private, max-age=31536000, immutable"
+		defer
+	}
+	@unversioned {
+		path /assets/*
+		not query v=*
+	}
+	header @unversioned {
+		Cache-Control "private, max-age=86400"
+		defer
+	}
+	@dynamic not path /assets/*
+	header @dynamic {
+		Cache-Control "private, no-store"
+		defer
+	}
+    route {
+        @auth path /auth/*
+        handle @auth {
+            reverse_proxy 127.0.0.1:8334
+        }
+        @public path /assets/manifest.json /assets/icon-180.png /assets/icon-192.png /assets/icon-512.png
+        handle @public {
+            uri strip_prefix /assets
+            root * /opt/kazumi/web
+            file_server {
+                precompressed br gzip
+            }
+        }
+        forward_auth 127.0.0.1:8334 {
+            uri /auth/check
+        }
+        @static path /assets/*
+        handle @static {
+            uri strip_prefix /assets
+            root * /opt/kazumi/web
+            file_server {
+                precompressed br gzip
+            }
+        }
+        @media path /proxy/*
+        handle @media {
+            reverse_proxy 127.0.0.1:8333 {
+                flush_interval -1
+                @unknown status 410
+                handle_response @unknown {
+                    reverse_proxy 127.0.0.1:8335 {
+                        flush_interval -1
+                    }
+                }
+            }
+        }
+        @compat path /api/resolve /api/probe /api/episodes /api/search /api/danmaku /api/danmaku/search /api/danmaku/episodes /api/danmaku/episode
+        handle @compat {
+            reverse_proxy 127.0.0.1:8334
+        }
+        handle {
+            reverse_proxy 127.0.0.1:8333 {
+                flush_interval -1
+                transport http {
+                    dial_timeout 10s
+                    response_header_timeout 120s
+                }
+            }
+        }
+    }
+
+	log {
+		output file /var/log/caddy/anime-access.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+	}
